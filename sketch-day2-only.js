@@ -5,6 +5,24 @@
 // Full game: sketch.js
 // =============================================================================
 
+const characterOptions = [
+  { name: "Red Falcon", imagePath: "assets/avionred.png" },
+  { name: "Orange Comet", imagePath: "assets/avionorange.png" },
+  { name: "Green Arrow", imagePath: "assets/aviongreen.png" },
+];
+let planeImages = [];
+let fondoImg;
+let backgroundScrollY = 0;
+const backgroundScrollSpeed = 2;
+let selectedCharacterIndex = 0;
+
+function preload() {
+  for (let i = 0; i < characterOptions.length; i++) {
+    planeImages[i] = loadImage(characterOptions[i].imagePath);
+  }
+  fondoImg = loadImage("assets/fondo.png");
+}
+
 const GAME_STATE = { PLAYING: "playing" };
 let gameState = GAME_STATE.PLAYING;
 
@@ -56,19 +74,27 @@ function drawGame() {
   drawHUD();
 }
 
+function drawScrollingBackground(img) {
+  backgroundScrollY += backgroundScrollSpeed;
+  const tileH = (img.height / img.width) * width;
+  if (backgroundScrollY >= tileH) {
+    backgroundScrollY -= tileH;
+  }
+
+  imageMode(CORNER);
+  let y = -backgroundScrollY;
+  while (y < height) {
+    image(img, 0, y, width, tileH);
+    y += tileH;
+  }
+}
+
 function drawBackground() {
-  background("#87ceeb");
+  drawScrollingBackground(fondoImg);
 }
 
 function drawTrack() {
-  noStroke();
-  fill("#4a4e69");
-  rect((laneLeft + laneRight) / 2, height / 2, laneRight - laneLeft, height);
-  stroke("#f1faee");
-  strokeWeight(3);
-  line(laneLeft, 0, laneLeft, height);
-  line(laneRight, 0, laneRight, height);
-  noStroke();
+  // laneLeft / laneRight still limit movement; fondo.png is the visible background.
 }
 
 function createPlayer() {
@@ -77,23 +103,13 @@ function createPlayer() {
     y: height - 70,
     w: 55,
     h: 28,
-    color: "#e63946",
+    img: planeImages[selectedCharacterIndex],
   };
 }
 
 function drawPlayer() {
-  noStroke();
-  fill(player.color);
-  rect(player.x, player.y, player.w, player.h, 6);
-  fill("#f8f9fa");
-  triangle(
-    player.x,
-    player.y - player.h / 2 - 10,
-    player.x - 8,
-    player.y - player.h / 2,
-    player.x + 8,
-    player.y - player.h / 2
-  );
+  imageMode(CENTER);
+  image(player.img, player.x, player.y, player.w, player.h);
 }
 
 function drawHUD() {

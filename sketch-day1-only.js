@@ -9,6 +9,14 @@
 const GAME_STATE = { PLAYING: "playing" };
 let gameState = GAME_STATE.PLAYING;
 
+let fondoImg;
+let backgroundScrollY = 0;
+const backgroundScrollSpeed = 2;
+
+function preload() {
+  fondoImg = loadImage("assets/fondo.png");
+}
+
 let player = null;
 const laneLeft = 120;
 const laneRight = 680;
@@ -49,19 +57,27 @@ function drawGame() {
   drawHUD();
 }
 
+function drawScrollingBackground(img) {
+  backgroundScrollY += backgroundScrollSpeed;
+  const tileH = (img.height / img.width) * width;
+  if (backgroundScrollY >= tileH) {
+    backgroundScrollY -= tileH;
+  }
+
+  imageMode(CORNER);
+  let y = -backgroundScrollY;
+  while (y < height) {
+    image(img, 0, y, width, tileH);
+    y += tileH;
+  }
+}
+
 function drawBackground() {
-  background("#87ceeb");
+  drawScrollingBackground(fondoImg);
 }
 
 function drawTrack() {
-  noStroke();
-  fill("#4a4e69");
-  rect((laneLeft + laneRight) / 2, height / 2, laneRight - laneLeft, height);
-  stroke("#f1faee");
-  strokeWeight(3);
-  line(laneLeft, 0, laneLeft, height);
-  line(laneRight, 0, laneRight, height);
-  noStroke();
+  // laneLeft / laneRight still limit movement; fondo.png is the visible background.
 }
 
 function createPlayer() {
