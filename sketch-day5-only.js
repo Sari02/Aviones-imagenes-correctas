@@ -5,6 +5,34 @@
 // Full game: sketch.js
 // =============================================================================
 
+const characterOptions = [
+  { name: "Red Falcon", imagePath: "assets/avionred.png" },
+  { name: "Orange Comet", imagePath: "assets/avionorange.png" },
+  { name: "Green Arrow", imagePath: "assets/aviongreen.png" },
+];
+let planeImages = [];
+let birdImg;
+let dieSound;
+let gameOverImg;
+let restartImg;
+let fondoFinImg;
+let fondoImg;
+let backgroundScrollY = 0;
+const backgroundScrollSpeed = 2;
+let selectedCharacterIndex = 0;
+
+function preload() {
+  for (let i = 0; i < characterOptions.length; i++) {
+    planeImages[i] = loadImage(characterOptions[i].imagePath);
+  }
+  birdImg = loadImage("assets/icons8-pato-volador-100.png");
+  dieSound = loadSound("assets/die.mp3");
+  gameOverImg = loadImage("assets/gameOver.png");
+  restartImg = loadImage("assets/restart.png");
+  fondoFinImg = loadImage("assets/fondoFin.png");
+  fondoImg = loadImage("assets/fondo.png");
+}
+
 const GAME_STATE = {
   PLAYING: "playing",
   GAME_OVER: "game_over",
@@ -41,6 +69,16 @@ function setup() {
 }
 
 function draw() {
+  if (gameState === GAME_STATE.GAME_OVER) {
+    drawEndScreen(false);
+    return;
+  }
+
+  if (gameState === GAME_STATE.WIN) {
+    drawEndScreen(true);
+    return;
+  }
+
   drawBackground();
 
   if (gameState === GAME_STATE.PLAYING) {
@@ -49,16 +87,6 @@ function draw() {
     return;
   }
 
-  if (gameState === GAME_STATE.GAME_OVER) {
-    drawGame();
-    drawEndScreen(false);
-    return;
-  }
-
-  if (gameState === GAME_STATE.WIN) {
-    drawGame();
-    drawEndScreen(true);
-  }
 }
 
 function updateGame() {
@@ -125,6 +153,12 @@ function updateEntities() {
   }
 }
 
+function setGameOver() {
+  if (gameState === GAME_STATE.GAME_OVER) return;
+  gameState = GAME_STATE.GAME_OVER;
+  dieSound.play();
+}
+
 function checkCollisions() {
   for (let i = birds.length - 1; i >= 0; i--) {
     if (isCollidingRect(player, birds[i])) {
@@ -142,7 +176,7 @@ function checkCollisions() {
   }
 
   if (birdHits >= 4) {
-    gameState = GAME_STATE.GAME_OVER;
+    setGameOver();
   }
 }
 
@@ -172,19 +206,27 @@ function drawGame() {
   drawHUD();
 }
 
+function drawScrollingBackground(img) {
+  backgroundScrollY += backgroundScrollSpeed;
+  const tileH = (img.height / img.width) * width;
+  if (backgroundScrollY >= tileH) {
+    backgroundScrollY -= tileH;
+  }
+
+  imageMode(CORNER);
+  let y = -backgroundScrollY;
+  while (y < height) {
+    image(img, 0, y, width, tileH);
+    y += tileH;
+  }
+}
+
 function drawBackground() {
-  background("#87ceeb");
+  drawScrollingBackground(fondoImg);
 }
 
 function drawTrack() {
-  noStroke();
-  fill("#4a4e69");
-  rect((laneLeft + laneRight) / 2, height / 2, laneRight - laneLeft, height);
-  stroke("#f1faee");
-  strokeWeight(3);
-  line(laneLeft, 0, laneLeft, height);
-  line(laneRight, 0, laneRight, height);
-  noStroke();
+  // laneLeft / laneRight still limit movement; fondo.png is the visible background.
 }
 
 function createPlayer() {
@@ -193,30 +235,19 @@ function createPlayer() {
     y: height - 70,
     w: 55,
     h: 28,
-    color: "#e63946",
+    img: planeImages[selectedCharacterIndex],
   };
 }
 
 function drawPlayer() {
-  noStroke();
-  fill(player.color);
-  rect(player.x, player.y, player.w, player.h, 6);
-  fill("#f8f9fa");
-  triangle(
-    player.x,
-    player.y - player.h / 2 - 10,
-    player.x - 8,
-    player.y - player.h / 2,
-    player.x + 8,
-    player.y - player.h / 2
-  );
+  imageMode(CENTER);
+  image(player.img, player.x, player.y, player.w, player.h);
 }
 
 function drawEntities() {
   for (let i = 0; i < birds.length; i++) {
-    fill("#222");
-    noStroke();
-    rect(birds[i].x, birds[i].y, birds[i].w, birds[i].h, 4);
+    imageMode(CENTER);
+    image(birdImg, birds[i].x, birds[i].y, birds[i].w, birds[i].h);
   }
   for (let i = 0; i < coins.length; i++) {
     fill("#ffd166");
@@ -243,15 +274,32 @@ function drawHUD() {
 }
 
 function drawEndScreen(isWin) {
-  fill(0, 0, 0, 180);
-  rect(width / 2, height / 2, width, height);
+  imageMode(CORNER);
+  image(fondoFinImg, 0, 0, width, height);
+  imageMode(CENTER);
+
+  if (!isWin) {
+    image(gameOverImg, width / 2, 95, 320, 100);
+  }
+
   fill(255);
+  textAlign(CENTER, CENTER);
   textSize(32);
-  text(isWin ? "You Landed Safely!" : "Plane Destroyed!", width / 2, 120);
+  text(isWin ? "You Landed Safely!" : "Plane Destroyed!", width / 2, isWin ? 120 : 165);
   textSize(18);
-  text(`Your time: ${elapsedTime.toFixed(2)} s`, width / 2, 165);
+  text(`Your time: ${elapsedTime.toFixed(2)} s`, width / 2, isWin ? 165 : 210);
   textSize(14);
-  text("Press R to play again", width / 2, 360);
+  textAlign(LEFT, CENTER);
+  const restartLabel = "Press R to play again";
+  const iconSize = 40;
+  const gap = 10;
+  const labelW = textWidth(restartLabel);
+  const startX = width / 2 - (iconSize + gap + labelW) / 2;
+  imageMode(CENTER);
+  image(restartImg, startX + iconSize / 2, 360, iconSize, iconSize);
+  fill(255);
+  text(restartLabel, startX + iconSize + gap, 360);
+  textAlign(CENTER, CENTER);
 }
 
 function isCollidingRect(a, b) {

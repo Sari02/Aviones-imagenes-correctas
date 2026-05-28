@@ -49,11 +49,40 @@ const GAME_STATE = {
 let gameState = GAME_STATE.CHARACTER_SELECT;
 
 const characterOptions = [
-  { name: "Red Falcon", color: "#e63946" },
-  { name: "Blue Comet", color: "#3a86ff" },
-  { name: "Green Arrow", color: "#2a9d8f" },
+  { name: "Red Falcon", imagePath: "assets/avionred.png" },
+  { name: "Orange Comet", imagePath: "assets/avionorange.png" },
+  { name: "Green Arrow", imagePath: "assets/aviongreen.png" },
 ];
+let planeImages = [];
+let lightningImg;
+let cloudImg;
+let stormCloudImg;
+let birdImg;
+let dieSound;
+let gameOverImg;
+let restartImg;
+let fondoFinImg;
+let fondoImg;
+let fondoTormentaImg;
+let backgroundScrollY = 0;
+const backgroundScrollSpeed = 2;
 let selectedCharacterIndex = 0;
+
+function preload() {
+  for (let i = 0; i < characterOptions.length; i++) {
+    planeImages[i] = loadImage(characterOptions[i].imagePath);
+  }
+  lightningImg = loadImage("assets/rayo.png");
+  cloudImg = loadImage("assets/nubeblanca.png");
+  stormCloudImg = loadImage("assets/nubetormenta.png");
+  birdImg = loadImage("assets/icons8-pato-volador-100.png");
+  dieSound = loadSound("assets/die.mp3");
+  gameOverImg = loadImage("assets/gameOver.png");
+  restartImg = loadImage("assets/restart.png");
+  fondoFinImg = loadImage("assets/fondoFin.png");
+  fondoImg = loadImage("assets/fondo.png");
+  fondoTormentaImg = loadImage("assets/fondotormenta.png");
+}
 
 let player = null;
 const laneLeft = 120;
@@ -129,6 +158,16 @@ function setup() {
 }
 
 function draw() {
+  if (gameState === GAME_STATE.GAME_OVER) {
+    drawEndScreen(false);
+    return;
+  }
+
+  if (gameState === GAME_STATE.WIN) {
+    drawEndScreen(true);
+    return;
+  }
+
   drawBackground();
 
   if (gameState === GAME_STATE.CHARACTER_SELECT && milestoneAtLeast(8)) {
@@ -142,16 +181,6 @@ function draw() {
     return;
   }
 
-  if (gameState === GAME_STATE.GAME_OVER) {
-    drawGame();
-    drawEndScreen(false);
-    return;
-  }
-
-  if (gameState === GAME_STATE.WIN) {
-    drawGame();
-    drawEndScreen(true);
-  }
 }
 // >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 // DAY 1 END (setup + draw)
@@ -173,10 +202,13 @@ function drawCharacterSelection() {
     const x = 220 + i * 180;
     const y = 240;
 
+    imageMode(CENTER);
+    image(planeImages[i], x, y, 90, 50);
+
+    noFill();
     stroke(i === selectedCharacterIndex ? "#ffd166" : "#555");
     strokeWeight(i === selectedCharacterIndex ? 4 : 2);
-    fill(option.color);
-    rect(x, y, 90, 50, 8);
+    rect(x, y, 94, 54, 8);
 
     noStroke();
     fill(255);
@@ -252,47 +284,47 @@ function drawGame() {
 // DAY 1 END (drawGame)
 // <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
 
+function drawScrollingBackground(img) {
+  backgroundScrollY += backgroundScrollSpeed;
+  const tileH = (img.height / img.width) * width;
+  if (backgroundScrollY >= tileH) {
+    backgroundScrollY -= tileH;
+  }
+
+  imageMode(CORNER);
+  let y = -backgroundScrollY;
+  while (y < height) {
+    image(img, 0, y, width, tileH);
+    y += tileH;
+  }
+}
+
 function drawBackground() {
-  // --- DAY 7 --- dark storm sky (milestones 1–6 stay light blue).
+  // --- DAY 7 --- storm scrolling sky (milestones 1–6 use fondo.png only).
   const inStorm =
     milestoneAtLeast(7) && isStormPhase && gameState !== GAME_STATE.CHARACTER_SELECT;
-  if (!inStorm) {
-    background("#87ceeb");
-  } else {
-    background("#4f5d75");
-  }
+  const bgImg = inStorm ? fondoTormentaImg : fondoImg;
+  drawScrollingBackground(bgImg);
 }
 
 // >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 // DAY 1 — track + player (search: DAY 1)
 // <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
 function drawTrack() {
-  // A simple vertical race lane.
-  noStroke();
-  fill("#4a4e69");
-  rect((laneLeft + laneRight) / 2, height / 2, laneRight - laneLeft, height);
-
-  // Lane borders.
-  stroke("#f1faee");
-  strokeWeight(3);
-  line(laneLeft, 0, laneLeft, height);
-  line(laneRight, 0, laneRight, height);
-
-  // Destination marker (progress only shown in HUD).
-  noStroke();
+  // laneLeft / laneRight still limit movement and collisions.
+  // Scrolling fondo.png / fondotormenta.png is the visible background (no gray lane).
 }
 // >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 // DAY 1 END (drawTrack)
 // <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
 
 function createPlayer() {
-  const selected = characterOptions[selectedCharacterIndex];
   player = {
     x: width / 2,
     y: height - 70,
     w: 55,
     h: 28,
-    color: selected.color,
+    img: planeImages[selectedCharacterIndex],
   };
 }
 
@@ -437,6 +469,12 @@ function updateEntities() {
   }
 }
 
+function setGameOver() {
+  if (gameState === GAME_STATE.GAME_OVER) return;
+  gameState = GAME_STATE.GAME_OVER;
+  dieSound.play();
+}
+
 // >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 // DAY 4 — bird hits   DAY 5 — coins   DAY 6 — clouds   DAY 7 — lightning + lose
 // (search: DAY 4, DAY 5, DAY 6, DAY 7)
@@ -486,10 +524,10 @@ function checkCollisions() {
 
   // --- DAY 4 / DAY 7 --- lose if too many birds or lightning hits.
   if (milestoneAtLeast(4) && birdHits >= 4) {
-    gameState = GAME_STATE.GAME_OVER;
+    setGameOver();
   }
   if (milestoneAtLeast(7) && lightningHits >= 2) {
-    gameState = GAME_STATE.GAME_OVER;
+    setGameOver();
   }
 }
 // >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
@@ -507,21 +545,8 @@ function cleanupEntities() {
 // DAY 1 — plane placeholder drawing (search: DAY 1)
 // <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
 function drawPlayer() {
-  // Placeholder airplane rectangle.
-  noStroke();
-  fill(player.color);
-  rect(player.x, player.y, player.w, player.h, 6);
-
-  // Small nose indicator.
-  fill("#f8f9fa");
-  triangle(
-    player.x,
-    player.y - player.h / 2 - 10,
-    player.x - 8,
-    player.y - player.h / 2,
-    player.x + 8,
-    player.y - player.h / 2
-  );
+  imageMode(CENTER);
+  image(player.img, player.x, player.y, player.w, player.h);
 }
 // >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 // DAY 1 END (drawPlayer)
@@ -530,23 +555,28 @@ function drawPlayer() {
 function drawEntities() {
   // --- DAY 4 --- birds.
   for (let i = 0; i < birds.length; i++) {
-    fill("#222");
-    noStroke();
-    rect(birds[i].x, birds[i].y, birds[i].w, birds[i].h, 4);
+    imageMode(CENTER);
+    image(birdImg, birds[i].x, birds[i].y, birds[i].w, birds[i].h);
   }
 
-  // --- DAY 6 --- clouds.
+  // --- DAY 6 --- clouds (storm clouds from DAY 7 when isStormPhase).
   for (let i = 0; i < clouds.length; i++) {
-    fill("#dde2e6");
-    noStroke();
-    rect(clouds[i].x, clouds[i].y, clouds[i].w, clouds[i].h, 16);
+    const cloudSprite =
+      milestoneAtLeast(7) && isStormPhase ? stormCloudImg : cloudImg;
+    imageMode(CENTER);
+    image(cloudSprite, clouds[i].x, clouds[i].y, clouds[i].w, clouds[i].h);
   }
 
   // --- DAY 7 --- lightning.
   for (let i = 0; i < lightnings.length; i++) {
-    fill("#ffe066");
-    noStroke();
-    rect(lightnings[i].x, lightnings[i].y, lightnings[i].w, lightnings[i].h, 2);
+    imageMode(CENTER);
+    image(
+      lightningImg,
+      lightnings[i].x,
+      lightnings[i].y,
+      lightnings[i].w,
+      lightnings[i].h
+    );
   }
 
   // --- DAY 5 --- coins.
@@ -625,34 +655,50 @@ function drawCloudBlindEffect() {
 // DAY 8 — top 3 times on win (search: DAY 8)
 // <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
 function drawEndScreen(isWin) {
-  fill(0, 0, 0, 180);
-  rect(width / 2, height / 2, width, height);
+  imageMode(CORNER);
+  image(fondoFinImg, 0, 0, width, height);
+  imageMode(CENTER);
+
+  if (!isWin) {
+    image(gameOverImg, width / 2, 95, 320, 100);
+  }
 
   fill(255);
+  textAlign(CENTER, CENTER);
   textSize(32);
-  text(isWin ? "You Landed Safely!" : "Plane Destroyed!", width / 2, 120);
+  text(isWin ? "You Landed Safely!" : "Plane Destroyed!", width / 2, isWin ? 120 : 165);
 
   textSize(18);
   // --- DAY 3 --- show your time.
   if (milestoneAtLeast(3)) {
-    text(`Your time: ${elapsedTime.toFixed(2)} s`, width / 2, 165);
+    text(`Your time: ${elapsedTime.toFixed(2)} s`, width / 2, isWin ? 165 : 210);
   }
 
   // --- DAY 8 --- leaderboard.
   if (milestoneAtLeast(8)) {
     textSize(16);
-    text("Top 3 best times:", width / 2, 220);
+    text("Top 3 best times:", width / 2, isWin ? 220 : 255);
     for (let i = 0; i < 3; i++) {
       const t = bestTimes[i];
       const line = t !== undefined ? `${i + 1}. ${t.toFixed(2)} s` : `${i + 1}. ---`;
-      text(line, width / 2, 250 + i * 28);
+      text(line, width / 2, (isWin ? 250 : 285) + i * 28);
     }
   }
 
   textSize(14);
-  text("Press R to play again", width / 2, 360);
+  textAlign(LEFT, CENTER);
+  const restartLabel = "Press R to play again";
+  const iconSize = 40;
+  const gap = 10;
+  const labelW = textWidth(restartLabel);
+  const startX = width / 2 - (iconSize + gap + labelW) / 2;
+  imageMode(CENTER);
+  image(restartImg, startX + iconSize / 2, 360, iconSize, iconSize);
+  fill(255);
+  text(restartLabel, startX + iconSize + gap, 360);
+  textAlign(CENTER, CENTER);
   if (milestoneAtLeast(8)) {
-    text("Press C to return to character selection", width / 2, 385);
+    text("Press C to return to character selection", width / 2, 420);
   }
 }
 // >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
@@ -743,7 +789,7 @@ function keyPressed() {
 // <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
 
 // >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-// DAY 1 — reset flight (search: DAY 1)   |   DAY 8 — keep chosen plane color
+// DAY 1 — reset flight (search: DAY 1)   |   DAY 8 — keep chosen plane image
 // <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
 function startNewGame() {
   // --- DAY 8 --- milestones 1–7 always use plane #1 until the menu exists.
